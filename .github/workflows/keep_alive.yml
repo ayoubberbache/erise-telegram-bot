@@ -2,8 +2,8 @@ name: Keep Render Bot Alive
 
 on:
   schedule:
-    # Runs every 10 minutes (* / 10 is every 10 mins in cron syntax)
-    - cron: '*/10 * * * *'
+    # Runs every 5 minutes to buffer GitHub Actions delays and stay under Render's 15-min sleep threshold
+    - cron: '*/5 * * * *'
   workflow_dispatch: # Allows manual trigger from GitHub UI
 
 jobs:
@@ -12,12 +12,10 @@ jobs:
     steps:
       - name: Ping Render Service
         env:
-          RENDER_APP_URL: ${{ secrets.APP_URL }}
+          RENDER_APP_URL: ${{ secrets.APP_URL || 'https://erise-telegram-bot.onrender.com' }}
         run: |
-          if [ -z "$RENDER_APP_URL" ]; then
-            echo "Secret APP_URL is not set. Please set APP_URL in Repository Secrets."
-            exit 1
-          fi
-          echo "Sending ping to $RENDER_APP_URL/health"
-          curl -s -f "$RENDER_APP_URL/health" || curl -s "$RENDER_APP_URL/"
+          BASE_URL="${RENDER_APP_URL%/}"
+          echo "Sending ping to $BASE_URL/health"
+          curl -sfS --max-time 60 --retry 2 --retry-delay 5 "$BASE_URL/health"
+          echo ""
           echo "Ping completed successfully."
